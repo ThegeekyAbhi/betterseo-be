@@ -27,7 +27,7 @@ export const createUser = asyncHandler(async (req: Request, res: Response) => {
   const newUser = await User.create({
     email,
     password: passwordHash,
-    firstName: firstName ,
+    firstName: firstName,
     lastName: lastName || null,
     auth_provider: AuthProvider.EMAIL,
   });
@@ -53,6 +53,7 @@ export const createUser = asyncHandler(async (req: Request, res: Response) => {
 
 export const getUser = asyncHandler(async (req: Request, res: Response) => {
   const userId = req.user?.id;
+  console.log('Recieved user as : ', req.user);
   if (!userId) {
     throw new Error('No user exists');
   }
