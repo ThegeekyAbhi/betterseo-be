@@ -10,6 +10,7 @@ export const redis = new Redis({
   host: REDIS_HOST,
   port: Number(REDIS_PORT),
   password: REDIS_PASSWORD,
+  maxRetriesPerRequest: null,
   retryStrategy: times => {
     const delay = Math.min(times * 50, 2000);
     logger.warn('Redis Error ');
