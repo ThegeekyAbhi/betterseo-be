@@ -11,7 +11,7 @@ if (!JWT_SECRET) {
 }
 
 export const createUser = asyncHandler(async (req: Request, res: Response) => {
-  const { email, password } = req.body;
+  const { email, password, firstName, lastName } = req.body;
 
   const existingUser = await User.findOne({ where: { email } });
   if (existingUser) {
@@ -27,6 +27,8 @@ export const createUser = asyncHandler(async (req: Request, res: Response) => {
   const newUser = await User.create({
     email,
     password: passwordHash,
+    firstName: firstName ,
+    lastName: lastName || null,
     auth_provider: AuthProvider.EMAIL,
   });
 
@@ -41,6 +43,8 @@ export const createUser = asyncHandler(async (req: Request, res: Response) => {
     user: {
       id: newUser.id,
       email: newUser.email,
+      firstName: newUser.firstName,
+      lastName: newUser.lastName,
       auth_provider: newUser.auth_provider,
       created_at: newUser.created_at,
     },
@@ -55,7 +59,7 @@ export const getUser = asyncHandler(async (req: Request, res: Response) => {
 
   const user = await User.findOne({
     where: { id: userId },
-    attributes: ['id', 'email'],
+    attributes: ['id', 'email', 'firstName', 'lastName'],
   });
 
   res.status(200).json({

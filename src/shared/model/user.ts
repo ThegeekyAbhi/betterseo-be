@@ -17,6 +17,8 @@ class User extends Model<InferAttributes<User>, InferCreationAttributes<User>> {
   declare id: CreationOptional<string>;
   declare email: string;
   declare password: CreationOptional<string | null>;
+  declare firstName: CreationOptional<string | null>;
+  declare lastName: CreationOptional<string | null>;
   declare auth_provider: AuthProvider;
   declare created_at: CreationOptional<Date>;
 }
@@ -37,6 +39,16 @@ User.init(
     },
 
     password: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
+
+    firstName: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
+
+    lastName: {
       type: DataTypes.TEXT,
       allowNull: true,
     },
@@ -67,9 +79,11 @@ User.init(
       {
         fields: ['id'],
       },
+      {
+        fields: ['email'],
+      },
     ],
   }
 );
-
 
 export { User };
