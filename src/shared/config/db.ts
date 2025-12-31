@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { Sequelize } from 'sequelize';
+import logger from '../utils/logger';
 
 const { PG_CONNECTION_STRING } = process.env;
 if (!PG_CONNECTION_STRING) {
@@ -29,9 +30,9 @@ const sequelize = new Sequelize(PG_CONNECTION_STRING!, {
 const connectDb = async (): Promise<void> => {
   try {
     await sequelize.authenticate();
-    console.log('Db Connected succesfully');
+    logger.info({ message: 'Connected to DB ' });
   } catch (error) {
-    console.error(`Unable to connect to the  database: `, error);
+    logger.error({ message: `Unable to connect to the  database: `, error });
     process.exit(1);
   }
 };
