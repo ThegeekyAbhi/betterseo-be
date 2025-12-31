@@ -12,6 +12,8 @@
   "license": "ISC",
   "packageManager": "pnpm@10.24.0",
   "dependencies": {
+    "@bull-board/api": "^6.16.2",
+    "@bull-board/express": "^6.16.2",
     "@langchain/openai": "^1.2.0",
     "@sentry/node": "^10.32.1",
     "@types/cors": "^2.8.19",
@@ -20,6 +22,8 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^25.0.3",
     "bcrypt": "^6.0.0",
+    "bullMQAdapter": "link:@bull-board/api/bullMQAdapter",
+    "bullmq": "^5.66.4",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "eslint": "^9.16.0",

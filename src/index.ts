@@ -6,11 +6,12 @@ import helmet from 'helmet';
 const app = express();
 import 'dotenv/config';
 import router from './apis/routes';
-import redis from './shared/config/redis';
+import { startBullBoardServer } from './shared/queues/bull-board';
 
 const startServer = async () => {
   try {
     await connectDb();
+    startBullBoardServer();
     Sentry.setupExpressErrorHandler(app);
     app.use(cors());
     app.use(express.urlencoded({ limit: '50mb', extended: false }));
