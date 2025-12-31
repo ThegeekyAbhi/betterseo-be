@@ -1,36 +1,31 @@
-import * as Sentry from '@sentry/node';
+import { logger } from '@sentry/node';
 
-type LogLevel = 'info' | 'warn' | 'error';
-
-interface LogData {
-  message: string;
-  error?: Error | any;
-  worker?: string;
-  [key: string]: any;
-}
-
-const log = (level: LogLevel, data: LogData) => {
-  const timestamp = new Date().toISOString();
-  const logMessage = `[${timestamp}] [${level.toUpperCase()}]: ${data.message}`;
-
-  if (level === 'error') {
-    console.error(logMessage, data);
-    Sentry.captureException(data.error || new Error(data.message), {
-      extra: data,
-    });
-  } else if (level === 'warn') {
-    console.warn(logMessage, data);
-    Sentry.captureMessage(data.message, { level: 'warning', extra: data });
-  } else {
-    console.log(logMessage, data);
-    Sentry.captureMessage(data.message, { level: 'info', extra: data });
+export default class Logger {
+  public static info(message: string | Record<string, any>): void {
+    console.log(message);
+    const payload =
+      typeof message === 'string' ? message : JSON.stringify(message);
+    logger.info(payload);
   }
-};
 
-export const logger = {
-  info: (data: LogData) => log('info', data),
-  warn: (data: LogData) => log('warn', data),
-  error: (data: LogData) => log('error', data),
-};
+  public static warn(message: string | Record<string, any>): void {
+    console.warn(message);
+    const payload =
+      typeof message === 'string' ? message : JSON.stringify(message);
+    logger.warn(payload);
+  }
 
-export default logger;
+  public static debug(message: string | Record<string, any>): void {
+    console.debug(message);
+    const payload =
+      typeof message === 'string' ? message : JSON.stringify(message);
+    logger.debug(payload);
+  }
+
+  public static error(message: string | Record<string, any>): void {
+    console.error(message);
+    const payload =
+      typeof message === 'string' ? message : JSON.stringify(message);
+    logger.error(payload);
+  }
+}

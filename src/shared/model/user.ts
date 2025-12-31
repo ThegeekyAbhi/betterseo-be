@@ -71,6 +71,5 @@ User.init(
   }
 );
 
-sequelize.sync({ alter: true });
 
 export { User };
