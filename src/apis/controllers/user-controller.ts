@@ -34,7 +34,7 @@ export const createUser = asyncHandler(async (req: Request, res: Response) => {
     expiresIn: '7d',
   });
 
-  res.status(201).json({
+  res.status(200).json({
     success: true,
     message: 'User created successfully',
     token,
@@ -46,3 +46,20 @@ export const createUser = asyncHandler(async (req: Request, res: Response) => {
     },
   });
 }, 'createUser');
+
+export const getUser = asyncHandler(async (req: Request, res: Response) => {
+  const userId = req.user?.id;
+  if (!userId) {
+    throw new Error('No user exists');
+  }
+
+  const user = await User.findOne({
+    where: { id: userId },
+    attributes: ['id', 'email'],
+  });
+
+  res.status(200).json({
+    success: true,
+    user,
+  });
+}, 'getUser');
