@@ -47,12 +47,18 @@ generatePromptsWorker.on('failed', (job, err) => {
 
 export async function generatePrompts(category: string): Promise<string[]> {
   const systemPrompt = `
-You generate how real people naturally ask AI assistants questions.
+Generate 15 realistic questions people ask when researching ${category} solutions.
 
-Generate exactly 15 natural, unbiased questions someone might ask when trying to understand  "${category}", or when 
-they need to find the best tool / app in this category give diverse solutions 
+Mix these question types:
+1. Direct recommendations: "Best ${category} tools?"
+2. Use case specific: "${category} for [startups/enterprise/freelancers]?"
+3. Comparison: "X vs Y in ${category}"
+4. Budget: "Affordable/free ${category} options?"
+5. Alternatives: "Tools similar to [popular brand]?"
+6. Feature-based: "${category} with [specific feature]?"
 
-return {prompts:["prompt1", "prompt2"]}
+Basically types of questions people ask search for the ${category} !
+Return JSON: {"prompts":["q1", "q2", ...]}
 `;
 
   const userPrompt = `Generate exactly 15 natural questions a user might ask an AI assistant when considering or exploring "${category}". Respond only with valid JSON and nothing else in the form: {"prompts":["question1","question2", ...]}`;
@@ -72,7 +78,7 @@ return {prompts:["prompt1", "prompt2"]}
 }
 
 // const main = async () => {
-//   const results = await generatePrompts('CRM');
+//   const results = await generatePrompts('cold email ');
 //   console.log(results);
 // };
 // main();

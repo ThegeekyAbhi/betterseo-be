@@ -6,7 +6,59 @@ import {
   IRunPromptJobData,
 } from '../shared/queues/run-prompt-queue';
 import { gpt, groq3Mini, llama } from '../shared/config/llm';
-import { PromptRun, PromptRunStatus } from '../shared/model/promptRun';
+import {
+  PromptAnalysisResult,
+  PromptRun,
+  PromptRunStatus,
+} from '../shared/model/promptRun';
+import { aggregateAnalyticsQueue } from '../shared/queues/aggregate-analytics-queue';
+async function analyzeResponse(
+  response: string,
+  originalPrompt: string
+): Promise<PromptAnalysisResult> {
+  const analysisPrompt = `
+You are analyzing an AI assistant's response to extract brand mentions.
+
+Original Question: "${originalPrompt}"
+
+AI Response:
+"""
+${response}
+"""
+
+Extract:
+1. Which brands were mentioned (exact matches or close variants)
+2. How many times each was mentioned
+3. The context/sentence where each was mentioned
+5. Position/rank (1st brand mentioned = position 1, etc.)
+6. Any URLs/pages cited near the brand mention
+7. Whether the brand was explicitly recommended
+
+Return JSON:
+{
+  "mentions": [
+    {
+      "brandName": "HubSpot",
+      "mentionCount": 2,
+      "context": ["HubSpot offers a free tier...", "...HubSpot's CRM is easy to use..."],
+      "sentiment": "positive",
+      "position": 1,
+      "isRecommended": true,
+      "citedPages": [{"page": "lemlist page", "context": "..."}]
+    }
+  ],
+}
+`;
+
+  const analysisResponse = await gpt.chat.completions.create({
+    model: process.env.GPT_DEPLOYMENT_NAME!,
+    messages: [{ role: 'user', content: analysisPrompt }],
+    temperature: 0.1,
+    response_format: { type: 'json_object' },
+  });
+
+  return JSON.parse(analysisResponse.choices[0].message.content!);
+}
 
 export const runPromptWorker = new Worker<IRunPromptJobData>(
   runPromptQueue.name,
@@ -57,10 +109,13 @@ export const runPromptWorker = new Worker<IRunPromptJobData>(
 
       const llmResponse = response.choices[0].message.content!;
 
+      const analyticsResult = await analyzeResponse(llmResponse, prompt);
+
       const promptRun = await PromptRun.create({
         response: llmResponse,
         status: PromptRunStatus.COMPLETED,
         prompt,
+        brandResults: analyticsResult,
         lookup_id: lookupId,
       });
 

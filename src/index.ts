@@ -1,5 +1,5 @@
 import * as Sentry from '@sentry/node';
-import express, { Express } from 'express';
+import express from 'express';
 import { connectDb } from './shared/config/db';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -8,7 +8,9 @@ import 'dotenv/config';
 import router from './apis/routes';
 import { startBullBoardServer } from './shared/queues/bull-board';
 import { PromptRun } from './shared/model/promptRun';
+
 const app = express();
+
 const startServer = async () => {
   try {
     const res = await PromptRun.findAll();

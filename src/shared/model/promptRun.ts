@@ -19,22 +19,23 @@ export enum PromptRunStatus {
   COMPLETED = 'completed',
   FAILED = 'failed',
 }
-
-export enum Sentiment {
-  POSITIVE = 'positive',
-  NEUTRAL = 'neutral',
-  NEGATIVE = 'negative',
+export interface PromptAnalysisResult {
+  mentions: BrandMention[];
 }
 
-export interface BrandResult {
+interface BrandMention {
+  brandName: string;
   mentionCount: number;
-  score: number;
-  sentiment: Sentiment;
-  context: string;
+  context: string[];
+  sentiment: 'positive' | 'neutral' | 'negative';
+  citedPages?: CitedPage[];
+  position: number;
+  isRecommended: boolean;
 }
 
-export interface BrandResultsMap {
-  [brandName: string]: BrandResult;
+interface CitedPage {
+  page: string;
+  context: string;
 }
 
 class PromptRun extends Model<
@@ -49,7 +50,7 @@ class PromptRun extends Model<
   declare source: CreationOptional<PromptSource>;
 
   declare response: CreationOptional<string | null>;
-  declare brandResults: CreationOptional<BrandResultsMap>;
+  declare brandResults: CreationOptional<PromptAnalysisResult>;
 
   declare status: CreationOptional<PromptRunStatus>;
 
@@ -127,6 +128,5 @@ PromptRun.init(
     indexes: [{ fields: ['lookup_id'] }, { fields: ['status'] }],
   }
 );
-
 
 export { PromptRun };
