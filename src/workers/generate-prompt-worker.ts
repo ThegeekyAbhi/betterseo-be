@@ -28,6 +28,7 @@ export const generatePromptsWorker = new Worker<IGeneratePromptsJobData>(
         prompt,
         lookupId,
         model: 'gpt',
+        brandNames
       });
     });
   },

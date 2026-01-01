@@ -6,6 +6,7 @@ export interface IRunPromptJobData {
   prompt: string;
   lookupId: string;
   model?: string;
+  brandNames: string[];
 }
 
 export const runPromptQueue = new Queue<IRunPromptJobData>('run-prompt', {
