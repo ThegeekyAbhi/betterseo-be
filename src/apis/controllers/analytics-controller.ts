@@ -61,7 +61,7 @@ export const startAnalysis = asyncHandler(
       });
     }
 
-    await Lookup.create({
+    const lookup = await Lookup.create({
       user_id: userId,
       category,
       brands: brandNames,
@@ -72,6 +72,7 @@ export const startAnalysis = asyncHandler(
       category,
       brandNames,
       userId,
+      lookupId:lookup.id
     });
 
     res.status(200).json({

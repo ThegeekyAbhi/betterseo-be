@@ -6,6 +6,7 @@ export interface IGeneratePromptsJobData {
   category: string;
   brandNames: string[];
   userId: string;
+  lookupId:string;
 }
 export const generatePromptsQueue = new Queue<IGeneratePromptsJobData>(
   'generate-prompts',

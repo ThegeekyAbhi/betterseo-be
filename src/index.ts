@@ -7,9 +7,10 @@ const app = express();
 import 'dotenv/config';
 import router from './apis/routes';
 import { startBullBoardServer } from './shared/queues/bull-board';
-
+import { PromptRun } from './shared/model/promptRun';
 const startServer = async () => {
   try {
+    const res = await PromptRun.findAll();
     await connectDb();
     startBullBoardServer();
     Sentry.setupExpressErrorHandler(app);

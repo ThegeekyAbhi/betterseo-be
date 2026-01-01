@@ -20,6 +20,23 @@ export enum PromptRunStatus {
   FAILED = 'failed',
 }
 
+export enum Sentiment {
+  POSITIVE = 'positive',
+  NEUTRAL = 'neutral',
+  NEGATIVE = 'negative',
+}
+
+export interface BrandResult {
+  mentionCount: number;
+  score: number;
+  sentiment: Sentiment;
+  context: string;
+}
+
+export interface BrandResultsMap {
+  [brandName: string]: BrandResult;
+}
+
 class PromptRun extends Model<
   InferAttributes<PromptRun>,
   InferCreationAttributes<PromptRun>
@@ -32,8 +49,9 @@ class PromptRun extends Model<
   declare source: CreationOptional<PromptSource>;
 
   declare response: CreationOptional<string | null>;
+  declare brandResults: CreationOptional<BrandResultsMap>;
+
   declare status: CreationOptional<PromptRunStatus>;
-  declare error_message: CreationOptional<string | null>;
 
   declare created_at: CreationOptional<Date>;
 }
@@ -78,6 +96,12 @@ PromptRun.init(
       allowNull: true,
     },
 
+    brandResults: {
+      type: DataTypes.JSONB,
+      allowNull: true,
+      defaultValue: {},
+    },
+
     status: {
       type: DataTypes.ENUM(
         PromptRunStatus.PENDING,
@@ -86,11 +110,6 @@ PromptRun.init(
       ),
       allowNull: false,
       defaultValue: PromptRunStatus.PENDING,
-    },
-
-    error_message: {
-      type: DataTypes.TEXT,
-      allowNull: true,
     },
 
     created_at: {
@@ -105,8 +124,9 @@ PromptRun.init(
     timestamps: false,
     underscored: true,
 
-    indexes: [{ fields: ['lookup_id'] }],
+    indexes: [{ fields: ['lookup_id'] }, { fields: ['status'] }],
   }
 );
+
 
 export { PromptRun };

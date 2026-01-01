@@ -13,7 +13,6 @@ const handleValidationErrors = (
     return res.status(400).json({
       success: false,
       message: errorMessage,
-      errors: errors.array(),
     });
   }
   next();
@@ -39,8 +38,8 @@ export const validateStartAnalysis = [
   body('brandNames')
     .exists()
     .withMessage('brandName is required')
-    .isArray({ min: 5, max: 5 })
-    .withMessage('brandName must be an array of exactly 5 strings'),
+    .isArray({ min: 1, max: 5 })
+    .withMessage('brandName must be an array'),
 
   body('brandNames.*')
     .isString()

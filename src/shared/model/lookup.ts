@@ -115,8 +115,7 @@ Lookup.init(
   },
   {
     sequelize,
-    tableName: 'lookup',
-    modelName: 'lookup',
+    tableName: 'lookups',
     timestamps: true,
     underscored: true,
 

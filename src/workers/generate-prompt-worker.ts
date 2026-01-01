@@ -20,9 +20,9 @@ export const generatePromptsWorker = new Worker<IGeneratePromptsJobData>(
       brandCount: brandNames.length,
     });
 
-    const prompts:string[] = await generatePrompts(category);
-    console.log()
+    const prompts: string[] = await generatePrompts(category);
 
+    
   },
   {
     connection: redis,
