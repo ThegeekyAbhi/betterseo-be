@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { body, query } from 'express-validator';
+import { body, param, query } from 'express-validator';
 import { validationResult } from 'express-validator';
 
 const handleValidationErrors = (
@@ -18,34 +18,20 @@ const handleValidationErrors = (
   next();
 };
 
-export const validateGetUserAnalytics = [
-  query('page')
-    .optional()
-    .isInt({ min: 1 })
-    .withMessage('Page must be a positive integer')
-    .toInt(),
-
-  query('limit')
-    .optional()
-    .isInt({ min: 1, max: 100 })
-    .withMessage('Limit must be between 1 and 100')
-    .toInt(),
-
-  handleValidationErrors,
-];
-
 export const validateStartAnalysis = [
   body('brandNames')
     .exists()
-    .withMessage('brandName is required')
+    .withMessage('brandNames is required')
     .isArray({ min: 1, max: 5 })
-    .withMessage('brandName must be an array'),
+    .withMessage('brandNames must be an array with 1-5 items'),
 
   body('brandNames.*')
     .isString()
     .trim()
     .notEmpty()
-    .withMessage('Each brandName must be a non-empty string'),
+    .withMessage('Each brandName must be a non-empty string')
+    .isLength({ max: 50 })
+    .withMessage('Each brandName must be less than 50 characters'),
 
   body('category')
     .exists()
@@ -53,7 +39,40 @@ export const validateStartAnalysis = [
     .isString()
     .trim()
     .notEmpty()
-    .withMessage('category must be a non-empty string'),
+    .withMessage('category must be a non-empty string')
+    .isLength({ min: 3, max: 100 })
+    .withMessage('category must be between 3 and 100 characters'),
+
+  handleValidationErrors,
+];
+
+export const validateGetHistory = [
+query('page')
+    .optional()
+    .isInt({ min: 1 })
+    .withMessage('page must be a positive integer')
+    .toInt(),
+
+  query('limit')
+    .optional()
+    .isInt({ min: 1, max: 50 })
+    .withMessage('limit must be between 1 and 50')
+    .toInt(),
+
+  query('status')
+    .optional()
+    .isIn(['PROCESSING', 'COMPLETED', 'FAILED'])
+    .withMessage('status must be PROCESSING, COMPLETED, or FAILED'),
+
+  handleValidationErrors,
+];
+
+export const validateGetLookup = [
+  param('lookupId')
+    .exists()
+    .withMessage('lookupId is required')
+    .isUUID()
+    .withMessage('lookupId must be a valid UUID'),
 
   handleValidationErrors,
 ];

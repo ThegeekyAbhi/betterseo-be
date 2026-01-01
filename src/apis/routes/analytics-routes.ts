@@ -1,10 +1,29 @@
 import { Router } from 'express';
 import * as analyticsController from '../controllers/analytics-controller';
 import { verifyAccessToken } from '../middleware/auth';
-import { validateStartAnalysis } from '../validator/analytics-validator';
+import * as analyticsValidator from '../validator/analytics-validator';
 const router = Router();
 
-router.get('/', verifyAccessToken(), analyticsController.getUserAnalytics);
-router.post('/', validateStartAnalysis , verifyAccessToken(), analyticsController.startAnalysis);
+router.get(
+  '/',
+  verifyAccessToken(),
+  analyticsValidator.validateGetHistory,
+  analyticsController.getUserAnalytics
+);
+
+router.get(
+  '/lookup/:lookupId',
+  verifyAccessToken(),
+  analyticsValidator.validateGetLookup,
+  analyticsController.getLookup
+);
+
+router.post(
+  '/',
+  verifyAccessToken(),
+  analyticsValidator.validateStartAnalysis,
+  analyticsController.startAnalysis
+);
+
 
 export default router;

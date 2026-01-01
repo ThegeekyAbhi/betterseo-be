@@ -3,6 +3,7 @@ import { Request, Response } from 'express';
 import { AuthProvider, User } from '../../shared/model/user';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { Lookup } from '../../shared/model/lookup';
 
 const { JWT_SECRET } = process.env;
 
@@ -67,3 +68,5 @@ export const getUser = asyncHandler(async (req: Request, res: Response) => {
     user,
   });
 }, 'getUser');
+
+

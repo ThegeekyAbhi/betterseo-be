@@ -24,6 +24,7 @@ export const getUserAnalytics = asyncHandler(
       },
       limit,
       offset,
+      attributes: ['id', 'category', 'brands', 'status', 'created_at'],
       order: [['created_at', 'DESC']],
     });
 
@@ -72,7 +73,7 @@ export const startAnalysis = asyncHandler(
       category,
       brandNames,
       userId,
-      lookupId:lookup.id
+      lookupId: lookup.id,
     });
 
     res.status(200).json({
@@ -82,3 +83,42 @@ export const startAnalysis = asyncHandler(
   },
   'startAnalysis'
 );
+
+export const getLookup = asyncHandler(async (req: Request, res: Response) => {
+  const { lookupId } = req.params;
+  const userId = req.user?.id;
+
+  if (!userId) {
+    return res.status(401).json({
+      success: false,
+      message: 'Unauthorized',
+    });
+  }
+
+  const lookup = await Lookup.findOne({
+    where: {
+      id: lookupId,
+      user_id: userId,
+    },
+  });
+
+  if (!lookup) {
+    return res.status(404).json({
+      success: false,
+      message: 'Lookup not found',
+    });
+  }
+
+  res.status(200).json({
+    success: true,
+    data: {
+      id: lookup.id,
+      category: lookup.category,
+      brandNames: lookup.brands,
+      status: lookup.status,
+      results: lookup.results,
+      createdAt: lookup.created_at,
+      updatedAt: lookup.updated_at,
+    },
+  });
+}, 'getLookup');
