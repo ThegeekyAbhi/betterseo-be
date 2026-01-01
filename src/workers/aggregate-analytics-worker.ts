@@ -40,8 +40,13 @@ export const aggregateResultsWorker = new Worker<IAggregateResultsJobData>(
           context: string;
         }>;
         promptsNotMentioned: Array<{ promptId: string; prompt: string }>;
+        isTracked: boolean; // User's brand vs discovered
       }
     > = {};
+
+    const normalizedTrackingBrands = brandNames.map(b =>
+      b.toLowerCase().trim()
+    );
 
     for (const brand of brandNames) {
       brandStats[brand] = {
@@ -50,34 +55,54 @@ export const aggregateResultsWorker = new Worker<IAggregateResultsJobData>(
         contexts: [],
         promptsMentioned: [],
         promptsNotMentioned: [],
+        isTracked: true,
       };
     }
 
+    const discoveredBrands: Record<string, number> = {};
+
+    // Process each prompt
     for (const run of promptRuns) {
       const mentions = run.brandResults?.mentions || [];
-      const mentionedBrands = new Set(mentions.map(m => m.brandName));
+      const mentionedBrands = new Set<string>();
 
       for (const mention of mentions) {
-        const brand = mention.brandName;
+        const normalizedBrand = mention.brandName.toLowerCase().trim();
 
-        if (!brandStats[brand]) {
-          brandStats[brand] = {
-            mentionCount: 0,
-            appearedInPrompts: 0,
-            contexts: [],
-            promptsMentioned: [],
-            promptsNotMentioned: [],
-          };
+        const matchedTrackedBrand = brandNames.find(
+          tb =>
+            normalizedBrand.includes(tb.toLowerCase()) ||
+            tb.toLowerCase().includes(normalizedBrand)
+        );
+
+        if (matchedTrackedBrand) {
+          mentionedBrands.add(matchedTrackedBrand);
+
+          if (!brandStats[matchedTrackedBrand]) {
+            brandStats[matchedTrackedBrand] = {
+              mentionCount: 0,
+              appearedInPrompts: 0,
+              contexts: [],
+              promptsMentioned: [],
+              promptsNotMentioned: [],
+              isTracked: true,
+            };
+          }
+
+          brandStats[matchedTrackedBrand].mentionCount += mention.mentionCount;
+          brandStats[matchedTrackedBrand].appearedInPrompts += 1;
+          brandStats[matchedTrackedBrand].contexts.push(
+            ...mention.context.slice(0, 1)
+          ); // Only 1 context per prompt
+          brandStats[matchedTrackedBrand].promptsMentioned.push({
+            promptId: run.id,
+            prompt: run.prompt,
+            context: mention.context[0] || '',
+          });
+        } else {
+          discoveredBrands[mention.brandName] =
+            (discoveredBrands[mention.brandName] || 0) + mention.mentionCount;
         }
-
-        brandStats[brand].mentionCount += mention.mentionCount;
-        brandStats[brand].appearedInPrompts += 1;
-        brandStats[brand].contexts.push(...mention.context);
-        brandStats[brand].promptsMentioned.push({
-          promptId: run.id,
-          prompt: run.prompt,
-          context: mention.context.join(' '),
-        });
       }
 
       for (const brand of brandNames) {
@@ -86,6 +111,40 @@ export const aggregateResultsWorker = new Worker<IAggregateResultsJobData>(
             promptId: run.id,
             prompt: run.prompt,
           });
+        }
+      }
+    }
+
+    const top5Discovered = Object.entries(discoveredBrands)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, 5)
+      .map(([name]) => name);
+
+    for (const brandName of top5Discovered) {
+      if (!brandStats[brandName]) {
+        brandStats[brandName] = {
+          mentionCount: 0,
+          appearedInPrompts: 0,
+          contexts: [],
+          promptsMentioned: [],
+          promptsNotMentioned: [], // Empty for discovered brands
+          isTracked: false,
+        };
+
+        for (const run of promptRuns) {
+          const mention = run.brandResults?.mentions?.find(
+            m => m.brandName === brandName
+          );
+          if (mention) {
+            brandStats[brandName].mentionCount += mention.mentionCount;
+            brandStats[brandName].appearedInPrompts += 1;
+            brandStats[brandName].contexts.push(mention.context[0] || '');
+            brandStats[brandName].promptsMentioned.push({
+              promptId: run.id,
+              prompt: run.prompt,
+              context: mention.context[0] || '',
+            });
+          }
         }
       }
     }
@@ -99,22 +158,43 @@ export const aggregateResultsWorker = new Worker<IAggregateResultsJobData>(
     const results = {
       totalPrompts,
       totalMentions,
-      brands: Object.entries(brandStats)
+      trackedBrands: Object.entries(brandStats)
+        .filter(([, stats]) => stats.isTracked)
         .map(([brandName, stats]) => ({
           brandName,
           mentionCount: stats.mentionCount,
-          aiVisibility:
-            ((stats.appearedInPrompts / totalPrompts) * 100).toFixed(1) + '%', // "60%"
+          aiVisibility: `${(
+            (stats.appearedInPrompts / totalPrompts) *
+            100
+          ).toFixed(1)}%`,
           citationShare:
             totalMentions > 0
-              ? ((stats.mentionCount / totalMentions) * 100).toFixed(1) + '%'
+              ? `${((stats.mentionCount / totalMentions) * 100).toFixed(1)}%`
               : '0%',
-          appearedIn: `${stats.appearedInPrompts}/${totalPrompts}`, // "6/10"
-          contexts: stats.contexts.slice(0, 3), // Top 3 contexts
+          appearedIn: `${stats.appearedInPrompts}/${totalPrompts}`,
+          contexts: stats.contexts.slice(0, 3),
           promptsMentioned: stats.promptsMentioned,
           promptsNotMentioned: stats.promptsNotMentioned,
         }))
-        .sort((a, b) => b.mentionCount - a.mentionCount), // Sort by mentions (leaderboard)
+        .sort((a, b) => b.mentionCount - a.mentionCount),
+
+      topCompetitors: Object.entries(brandStats)
+        .filter(([, stats]) => !stats.isTracked)
+        .map(([brandName, stats]) => ({
+          brandName,
+          mentionCount: stats.mentionCount,
+          aiVisibility: `${(
+            (stats.appearedInPrompts / totalPrompts) *
+            100
+          ).toFixed(1)}%`,
+          citationShare:
+            totalMentions > 0
+              ? `${((stats.mentionCount / totalMentions) * 100).toFixed(1)}%`
+              : '0%',
+          appearedIn: `${stats.appearedInPrompts}/${totalPrompts}`,
+          contexts: stats.contexts.slice(0, 2), // Just 2 contexts for competitors
+        }))
+        .sort((a, b) => b.mentionCount - a.mentionCount),
     };
 
     await Lookup.update(
@@ -125,7 +205,8 @@ export const aggregateResultsWorker = new Worker<IAggregateResultsJobData>(
     logger.info({
       message: 'Aggregation complete',
       lookupId,
-      brandsFound: results.brands.length,
+      trackedBrands: results.trackedBrands.length,
+      competitors: results.topCompetitors.length,
     });
 
     return { success: true, results };
@@ -133,13 +214,9 @@ export const aggregateResultsWorker = new Worker<IAggregateResultsJobData>(
   { connection: redis, concurrency: 1 }
 );
 
-aggregateResultsWorker.on('completed', job => {
-  logger.info({ message: 'Aggregation job completed', jobId: job.id });
-});
-
 aggregateResultsWorker.on('failed', (job, err) => {
   logger.error({
-    message: 'Aggregation job failed',
+    message: 'Aggregate results job failed',
     jobId: job?.id,
     error: err.message,
   });
@@ -147,18 +224,7 @@ aggregateResultsWorker.on('failed', (job, err) => {
 
 aggregateResultsWorker.on('completed', job => {
   logger.info({
-    message: 'Aggregation job completed',
+    message: 'Aggregate results job completed',
     jobId: job.id,
-    lookupId: job.data.lookupId,
-  });
-});
-
-aggregateResultsWorker.on('failed', (job, err) => {
-  logger.error({
-    message: 'Aggregation job failed',
-    jobId: job?.id,
-    lookupId: job?.data?.lookupId,
-    error: err.message,
-    stack: err.stack,
   });
 });

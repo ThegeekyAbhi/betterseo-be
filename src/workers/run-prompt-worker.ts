@@ -1,113 +1,162 @@
-import { Worker, Job, FlowProducer } from 'bullmq';
+import { Worker, Job } from 'bullmq';
 import { redis } from '../shared/config/redis';
 import logger from '../shared/utils/logger';
 import {
-  generatePromptsQueue,
-  IGeneratePromptsJobData,
-} from '../shared/queues/generate-prompts-queue';
-import { gpt } from '../shared/config/llm';
-import { runPromptQueue } from '../shared/queues/run-prompt-queue';
+  runPromptQueue,
+  IRunPromptJobData,
+} from '../shared/queues/run-prompt-queue';
+import { gpt, groq3Mini, llama } from '../shared/config/llm';
+import {
+  PromptAnalysisResult,
+  PromptRun,
+  PromptRunStatus,
+} from '../shared/model/promptRun';
 import { aggregateAnalyticsQueue } from '../shared/queues/aggregate-analytics-queue';
 
-const flowProducer = new FlowProducer({ connection: redis });
 
-export const generatePromptsWorker = new Worker<IGeneratePromptsJobData>(
-  generatePromptsQueue.name,
-  async (job: Job<IGeneratePromptsJobData>) => {
-    const { category, brandNames, userId, lookupId } = job.data;
+async function analyzeResponse(
+  response: string,
+  originalPrompt: string
+): Promise<PromptAnalysisResult> {
+  const analysisPrompt = `
+You are analyzing an AI assistant's response to extract brand mentions.
+
+Original Question: "${originalPrompt}"
+
+AI Response:
+"""
+${response}
+"""
+
+Extract:
+1. Which brands were mentioned (exact matches or close variants)
+2. How many times each was mentioned
+3. The context/sentence where each was mentioned
+5. Position/rank (1st brand mentioned = position 1, etc.)
+6. Any URLs/pages cited near the brand mention
+7. Whether the brand was explicitly recommended
+
+Return JSON:
+{
+  "mentions": [
+    {
+      "brandName": "HubSpot",
+      "mentionCount": 2,
+      "context": ["HubSpot offers a free tier...", "...HubSpot's CRM is easy to use..."],
+      "sentiment": "positive",
+      "position": 1,
+      "isRecommended": true,
+      "citedPages": [{"page": "lemlist page", "context": "..."}]
+    }
+  ],
+}
+`;
+
+  const analysisResponse = await gpt.chat.completions.create({
+    model: process.env.GPT_DEPLOYMENT_NAME!,
+    messages: [{ role: 'user', content: analysisPrompt }],
+    temperature: 0.1,
+    response_format: { type: 'json_object' },
+  });
+
+  return JSON.parse(analysisResponse.choices[0].message.content!);
+}
+
+export const runPromptWorker = new Worker<IRunPromptJobData>(
+  runPromptQueue.name,
+  async (job: Job<IRunPromptJobData>) => {
+    const { prompt, lookupId, model = 'gpt' , brandNames } = job.data;
 
     logger.info({
-      message: 'Processing generate prompts job',
+      message: 'Running prompt through LLM',
       jobId: job.id,
-      userId,
-      category,
-      brandCount: brandNames.length,
-    });
-
-    const prompts: string[] = await generatePrompts(category);
-
-    const flow = await flowProducer.add({
-      name: 'aggregate-results',
-      queueName: aggregateAnalyticsQueue.name,
-      data: {
-        lookupId,
-        brandNames,
-      },
-      children: prompts.map(prompt => ({
-        name: runPromptQueue.name,
-        queueName: runPromptQueue.name,
-        data: {
-          prompt,
-          lookupId,
-          model: 'gpt',
-        },
-      })),
-    });
-
-    logger.info({
-      message:
-        'Flow created - aggregation will auto-trigger when all prompts complete',
-      jobId: job.id,
+      model,
       lookupId,
-      totalPrompts: prompts.length,
-      flowJobId: flow.job.id,
     });
 
-    return {
-      success: true,
-      totalPrompts: prompts.length,
-      flowJobId: flow.job.id,
-    };
+    try {
+      let response;
+
+      switch (model) {
+        case 'gpt':
+          response = await gpt.chat.completions.create({
+            model: process.env.GPT_DEPLOYMENT_NAME!,
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.7,
+            max_tokens: 1000,
+          });
+          break;
+
+        case 'groq':
+          response = await groq3Mini.chat.completions.create({
+            model: 'llama-3.3-70b-versatile',
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.7,
+            max_tokens: 1000,
+          });
+          break;
+
+        case 'llama':
+          response = await llama.chat.completions.create({
+            model: process.env.LLAMA_MODEL_NAME!,
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.7,
+            max_tokens: 1000,
+          });
+          break;
+
+        default:
+          throw new Error(`Unsupported model: ${model}`);
+      }
+
+      const llmResponse = response.choices[0].message.content!;
+
+      const analyticsResult = await analyzeResponse(llmResponse, prompt);
+
+      const promptRun = await PromptRun.create({
+        response: llmResponse,
+        status: PromptRunStatus.COMPLETED,
+        prompt,
+        brandResults: analyticsResult,
+        lookup_id: lookupId,
+      });
+
+      logger.info({
+        message: 'Prompt executed successfully',
+        jobId: job.id,
+        promptId: promptRun.id,
+        responseLength: llmResponse.length,
+      });
+
+      return { success: true, response: llmResponse };
+    } catch (error: any) {
+      logger.error({
+        message: 'Failed to run prompt',
+        jobId: job.id,
+        error: error.message,
+        stack: error.stack,
+      });
+
+      throw error;
+    }
   },
   {
     connection: redis,
-    concurrency: 3,
+    concurrency: 10,
   }
 );
 
-generatePromptsWorker.on('failed', (job, err) => {
+runPromptWorker.on('failed', (job, err) => {
   logger.error({
-    message: 'Generate prompts job failed',
+    message: 'Run prompt job failed',
     jobId: job?.id,
     error: err.message,
   });
 });
 
-generatePromptsWorker.on('completed', job => {
+runPromptWorker.on('completed', job => {
   logger.info({
-    message: 'Generate prompts job completed',
+    message: 'Run prompt job completed',
     jobId: job.id,
   });
 });
-
-export async function generatePrompts(category: string): Promise<string[]> {
-  const systemPrompt = `
-Generate 15 realistic questions people ask when researching ${category} solutions.
-
-Mix these question types:
-1. Direct recommendations: "Best ${category} tools?"
-2. Use case specific: "${category} for [startups/enterprise/freelancers]?"
-3. Comparison: "X vs Y in ${category}"
-4. Budget: "Affordable/free ${category} options?"
-5. Alternatives: "Tools similar to [popular brand]?"
-6. Feature-based: "${category} with [specific feature]?"
-
-Basically types of questions people ask search for the ${category} !
-Return JSON: {"prompts":["q1", "q2", ...]}
-`;
-
-  const userPrompt = `Generate exactly 15 natural questions a user might ask an AI assistant when considering or exploring "${category}". Respond only with valid JSON and nothing else in the form: {"prompts":["question1","question2", ...]}`;
-
-  const response = await gpt.chat.completions.create({
-    model: process.env.GPT_DEPLOYMENT_NAME!,
-    messages: [
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt },
-    ],
-    temperature: 0.8,
-    response_format: { type: 'json_object' },
-  });
-
-  const result = JSON.parse(response.choices[0].message.content!);
-  return result.prompts;
-}

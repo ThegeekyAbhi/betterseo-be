@@ -1,4 +1,4 @@
-import { Worker, Job } from 'bullmq';
+import { Worker, Job, FlowProducer } from 'bullmq';
 import { redis } from '../shared/config/redis';
 import logger from '../shared/utils/logger';
 import {
@@ -7,6 +7,9 @@ import {
 } from '../shared/queues/generate-prompts-queue';
 import { gpt } from '../shared/config/llm';
 import { runPromptQueue } from '../shared/queues/run-prompt-queue';
+import { aggregateAnalyticsQueue } from '../shared/queues/aggregate-analytics-queue';
+
+const flowProducer = new FlowProducer({ connection: redis });
 
 export const generatePromptsWorker = new Worker<IGeneratePromptsJobData>(
   generatePromptsQueue.name,
@@ -23,14 +26,37 @@ export const generatePromptsWorker = new Worker<IGeneratePromptsJobData>(
 
     const prompts: string[] = await generatePrompts(category);
 
-    prompts.map(async (prompt: string) => {
-      await runPromptQueue.add(runPromptQueue.name, {
-        prompt,
+    const flow = await flowProducer.add({
+      name: 'aggregate-results',
+      queueName: aggregateAnalyticsQueue.name,
+      data: {
         lookupId,
-        model: 'gpt',
-        brandNames
-      });
+        brandNames,
+      },
+      children: prompts.map((prompt) => ({
+        name: runPromptQueue.name,
+        queueName: runPromptQueue.name,
+        data: {
+          prompt,
+          lookupId,
+          model: 'gpt',
+        },
+      })),
     });
+
+    logger.info({
+      message: 'Flow created - aggregation will auto-trigger when all prompts complete',
+      jobId: job.id,
+      lookupId,
+      totalPrompts: prompts.length,
+      flowJobId: flow.job.id,
+    });
+
+    return {
+      success: true,
+      totalPrompts: prompts.length,
+      flowJobId: flow.job.id,
+    };
   },
   {
     connection: redis,
@@ -42,7 +68,14 @@ generatePromptsWorker.on('failed', (job, err) => {
   logger.error({
     message: 'Generate prompts job failed',
     jobId: job?.id,
-    error: err,
+    error: err.message,
+  });
+});
+
+generatePromptsWorker.on('completed', (job) => {
+  logger.info({
+    message: 'Generate prompts job completed',
+    jobId: job.id,
   });
 });
 
@@ -77,9 +110,3 @@ Return JSON: {"prompts":["q1", "q2", ...]}
   const result = JSON.parse(response.choices[0].message.content!);
   return result.prompts;
 }
-
-// const main = async () => {
-//   const results = await generatePrompts('cold email ');
-//   console.log(results);
-// };
-// main();
