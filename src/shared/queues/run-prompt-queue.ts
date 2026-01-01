@@ -5,6 +5,7 @@ import { addQueueToBullBoard } from './bull-board';
 export interface IRunPromptJobData {
   prompt: string;
   lookupId: string;
+  model?:string;
 }
 
 export const runPromptQueue = new Queue<IRunPromptJobData>('run-prompt', {

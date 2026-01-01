@@ -6,11 +6,12 @@ import {
   IGeneratePromptsJobData,
 } from '../shared/queues/generate-prompts-queue';
 import { gpt } from '../shared/config/llm';
+import { runPromptQueue } from '../shared/queues/run-prompt-queue';
 
 export const generatePromptsWorker = new Worker<IGeneratePromptsJobData>(
   generatePromptsQueue.name,
   async (job: Job<IGeneratePromptsJobData>) => {
-    const { category, brandNames, userId } = job.data;
+    const { category, brandNames, userId, lookupId } = job.data;
 
     logger.info({
       message: 'Processing generate prompts job',
@@ -22,7 +23,13 @@ export const generatePromptsWorker = new Worker<IGeneratePromptsJobData>(
 
     const prompts: string[] = await generatePrompts(category);
 
-    
+    prompts.map(async (prompt: string) => {
+      await runPromptQueue.add(runPromptQueue.name, {
+        prompt,
+        lookupId,
+        model: 'gpt',
+      });
+    });
   },
   {
     connection: redis,
