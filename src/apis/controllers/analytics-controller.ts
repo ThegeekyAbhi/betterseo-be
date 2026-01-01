@@ -2,6 +2,7 @@ import { asyncHandler } from '../utils/helpers/asyncHandler';
 import { Request, Response } from 'express';
 import { Lookup, LookupStatus } from '../../shared/model/lookup';
 import { generatePromptsQueue } from '../../shared/queues/generate-prompts-queue';
+import { PromptRun } from '../../shared/model/promptRun';
 
 export const getUserAnalytics = asyncHandler(
   async (req: Request, res: Response) => {
@@ -122,3 +123,45 @@ export const getLookup = asyncHandler(async (req: Request, res: Response) => {
     },
   });
 }, 'getLookup');
+
+export const getPromptDetails = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { promptId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: 'Unauthorized',
+      });
+    }
+
+    const promptDetails = await PromptRun.findOne({
+      where: {
+        id: promptId,
+      },
+      attributes: [
+        'id',
+        'prompt',
+        'source',
+        'model',
+        'brand_results',
+        'status',
+        'created_at',
+      ],
+    });
+
+    if (!promptDetails) {
+      return res.status(404).json({
+        success: false,
+        message: 'Lookup not found',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: promptDetails,
+    });
+  },
+  'getLookup'
+);

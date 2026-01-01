@@ -18,12 +18,18 @@ router.get(
   analyticsController.getLookup
 );
 
+router.get(
+  '/prompt/:promptId',
+  verifyAccessToken(),
+  analyticsValidator.validateGetPromptDetails,
+  analyticsController.getPromptDetails
+);
+
 router.post(
   '/',
   verifyAccessToken(),
   analyticsValidator.validateStartAnalysis,
   analyticsController.startAnalysis
 );
-
 
 export default router;

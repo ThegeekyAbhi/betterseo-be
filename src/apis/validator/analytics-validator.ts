@@ -47,7 +47,7 @@ export const validateStartAnalysis = [
 ];
 
 export const validateGetHistory = [
-query('page')
+  query('page')
     .optional()
     .isInt({ min: 1 })
     .withMessage('page must be a positive integer')
@@ -69,6 +69,16 @@ query('page')
 
 export const validateGetLookup = [
   param('lookupId')
+    .exists()
+    .withMessage('lookupId is required')
+    .isUUID()
+    .withMessage('lookupId must be a valid UUID'),
+
+  handleValidationErrors,
+];
+
+export const validateGetPromptDetails = [
+  param('promptId')
     .exists()
     .withMessage('lookupId is required')
     .isUUID()
