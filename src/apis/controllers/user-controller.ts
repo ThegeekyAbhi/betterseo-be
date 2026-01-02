@@ -68,5 +68,49 @@ export const getUser = asyncHandler(async (req: Request, res: Response) => {
     user,
   });
 }, 'getUser');
+export const loginUser = asyncHandler(async (req: Request, res: Response) => {
+  const { email, password } = req.body;
 
+  if (!email || !password) {
+    return res.status(400).json({
+      success: false,
+      message: 'Email and password are required',
+    });
+  }
 
+  const user = await User.findOne({ where: { email } });
+
+  if (!user || !user.password) {
+    return res.status(401).json({
+      success: false,
+      message: 'Invalid email or password',
+    });
+  }
+
+  const passwordMatch = await bcrypt.compare(password, user.password);
+
+  if (!passwordMatch) {
+    return res.status(401).json({
+      success: false,
+      message: 'Invalid email or password',
+    });
+  }
+
+  const token = jwt.sign({ userId: user.id }, JWT_SECRET, {
+    expiresIn: '7d',
+  });
+
+  res.status(200).json({
+    success: true,
+    message: 'Login successful',
+    token,
+    user: {
+      id: user.id,
+      email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      auth_provider: user.auth_provider,
+      created_at: user.created_at,
+    },
+  });
+}, 'loginUser');

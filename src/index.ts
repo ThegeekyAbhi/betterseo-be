@@ -23,7 +23,7 @@ const startServer = async () => {
     app.use(helmet());
     app.use('/api/v1', router);
 
-    app.listen(3000, () => {
+    app.listen(3001, () => {
       console.log('Server running on http://localhost:3000');
     });
   } catch (error: any) {

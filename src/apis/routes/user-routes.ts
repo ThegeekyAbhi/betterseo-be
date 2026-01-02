@@ -6,5 +6,5 @@ const router = Router();
 
 router.get('/', verifyAccessToken(), userController.getUser);
 router.post('/', validator.validateCreateUser, userController.createUser);
-
+router.post('/login', validator.validateLoginUser , userController.loginUser)
 export default router;

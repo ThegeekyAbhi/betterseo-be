@@ -86,3 +86,13 @@ export const validateGetPromptDetails = [
 
   handleValidationErrors,
 ];
+
+export const validatePromptsUsed = [
+   query('lookupId')
+    .exists()
+    .withMessage('lookupId is required')
+    .isUUID()
+    .withMessage('lookupId must be a valid UUID'),
+
+  handleValidationErrors,
+]

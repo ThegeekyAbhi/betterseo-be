@@ -19,6 +19,12 @@ router.get(
 );
 
 router.get(
+  '/prompts-used',
+  verifyAccessToken(),
+  analyticsValidator.validatePromptsUsed,
+  analyticsController.getPromptsByLookupId
+);
+router.get(
   '/prompt/:promptId',
   verifyAccessToken(),
   analyticsValidator.validateGetPromptDetails,

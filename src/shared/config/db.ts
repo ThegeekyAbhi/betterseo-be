@@ -14,11 +14,14 @@ const sequelize = new Sequelize(PG_CONNECTION_STRING!, {
   },
   logging: false,
   dialectOptions: {
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
     ssl: {
       require: true,
       rejectUnauthorized: true,
     },
   },
+
   pool: {
     max: 250,
     min: 0,

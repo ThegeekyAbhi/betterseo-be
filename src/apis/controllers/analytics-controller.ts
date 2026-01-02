@@ -19,6 +19,7 @@ export const getUserAnalytics = asyncHandler(
     const limit = parseInt(req.query.limit as string) || 10;
     const offset = (page - 1) * limit;
 
+    console.time('Fetching');
     const { rows: analytics, count: total } = await Lookup.findAndCountAll({
       where: {
         user_id: userId,
@@ -28,6 +29,8 @@ export const getUserAnalytics = asyncHandler(
       attributes: ['id', 'category', 'brands', 'status', 'created_at'],
       order: [['created_at', 'DESC']],
     });
+
+    console.timeEnd('Fetching');
 
     const totalPages = Math.ceil(total / limit);
     const hasNextPage = page < totalPages;
@@ -145,7 +148,52 @@ export const getPromptDetails = asyncHandler(
         'prompt',
         'source',
         'model',
+        'response',
         'brand_results',
+        'status',
+        'created_at',
+      ],
+    });
+
+    if (!promptDetails) {
+      return res.status(404).json({
+        success: false,
+        message: 'Lookup not found',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: promptDetails,
+    });
+  },
+  'getLookup'
+);
+
+export const getPromptsByLookupId = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { lookupId } = req.query;
+
+    const userId = req.user?.id;
+
+    if (!userId || !lookupId) {
+      return res.status(401).json({
+        success: false,
+        message: 'Unauthorized',
+      });
+    }
+
+    const promptDetails = await PromptRun.findAll({
+      where: {
+        lookup_id: lookupId as string,
+      },
+      attributes: [
+        'id',
+        'prompt',
+        'source',
+        'model',
+        // 'response',
+        // 'brand_results',
         'status',
         'created_at',
       ],
