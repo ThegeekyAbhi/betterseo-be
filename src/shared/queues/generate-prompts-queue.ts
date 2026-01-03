@@ -5,6 +5,7 @@ import { addQueueToBullBoard } from './bull-board';
 export interface IGeneratePromptsJobData {
   category: string;
   brandNames: string[];
+  model:string;
   userId: string;
   lookupId:string;
 }

@@ -7,6 +7,10 @@ import {
 } from '../shared/queues/aggregate-analytics-queue';
 import { PromptRun, PromptRunStatus } from '../shared/model/promptRun';
 import { Lookup, LookupStatus } from '../shared/model/lookup';
+import {
+  AnalysisEventType,
+  publishAnalysisEvent,
+} from '../shared/utils/redisPublisher';
 
 export const aggregateResultsWorker = new Worker<IAggregateResultsJobData>(
   aggregateAnalyticsQueue.name,
@@ -201,6 +205,10 @@ export const aggregateResultsWorker = new Worker<IAggregateResultsJobData>(
       { results, status: LookupStatus.COMPLETED },
       { where: { id: lookupId } }
     );
+
+    await publishAnalysisEvent(lookupId, AnalysisEventType.COMPLETED, {
+      message: 'Analysis Completed Successfully',
+    });
 
     logger.info({
       message: 'Aggregation complete',

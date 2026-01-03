@@ -38,4 +38,10 @@ router.post(
   analyticsController.startAnalysis
 );
 
+router.get(
+  '/stream/:lookupId',
+  verifyAccessToken(),
+  analyticsController.streamAnalysisProgress
+);
+
 export default router;

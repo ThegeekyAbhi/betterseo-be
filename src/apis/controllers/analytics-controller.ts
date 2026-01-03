@@ -3,6 +3,9 @@ import { Request, Response } from 'express';
 import { Lookup, LookupStatus } from '../../shared/model/lookup';
 import { generatePromptsQueue } from '../../shared/queues/generate-prompts-queue';
 import { PromptRun } from '../../shared/model/promptRun';
+import { redis } from '../../shared/config/redis';
+import { redisPubSub } from '../../shared/config/redis';
+import logger from '../../shared/utils/logger';
 
 export const getUserAnalytics = asyncHandler(
   async (req: Request, res: Response) => {
@@ -58,7 +61,7 @@ export const getUserAnalytics = asyncHandler(
 export const startAnalysis = asyncHandler(
   async (req: Request, res: Response) => {
     const userId = req.user?.id;
-    const { brandNames, category } = req.body;
+    const { brandNames, category , model} = req.body;
     if (!userId) {
       return res.status(401).json({
         success: false,
@@ -77,11 +80,13 @@ export const startAnalysis = asyncHandler(
       category,
       brandNames,
       userId,
+      model,
       lookupId: lookup.id,
     });
 
     res.status(200).json({
       success: true,
+      lookupId: lookup.id,
       message: 'Analytics fetched successfully',
     });
   },
@@ -212,4 +217,64 @@ export const getPromptsByLookupId = asyncHandler(
     });
   },
   'getLookup'
+);
+
+export const streamAnalysisProgress = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { lookupId } = req.params;
+    const userId = req.user?.id;
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: 'Unauthorized',
+      });
+    }
+
+    const lookup = await Lookup.findOne({
+      where: { id: lookupId, user_id: userId },
+    });
+
+    if (!lookup) {
+      return res.status(404).json({
+        success: false,
+        message: 'Lookup not found',
+      });
+    }
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    const channel = `analysis:${lookupId}`;
+    const subscriber = redisPubSub.duplicate();
+
+    subscriber.on('message', (ch, message) => {
+      if (ch === channel) {
+        try {
+          res.write(`data: ${message}\n\n`);
+        } catch (error) {
+          logger.error('Failed to write SSE message' + { error, lookupId });
+        }
+      }
+    });
+
+    await subscriber.subscribe(channel);
+
+    res.write(`data: ${JSON.stringify({ type: 'connected', lookupId })}\n\n`);
+
+    req.on('close', async () => {
+      await subscriber.unsubscribe(channel);
+      await subscriber.quit();
+
+      logger.info({
+        message: 'SSE client disconnected',
+        lookupId,
+        userId,
+      });
+    });
+  },
+  'streamAnalysisProgress'
 );

@@ -12,7 +12,10 @@ import {
   PromptRunStatus,
 } from '../shared/model/promptRun';
 import { aggregateAnalyticsQueue } from '../shared/queues/aggregate-analytics-queue';
-
+import {
+  AnalysisEventType,
+  publishAnalysisEvent,
+} from '../shared/utils/redisPublisher';
 
 async function analyzeResponse(
   response: string,
@@ -65,13 +68,17 @@ Return JSON:
 export const runPromptWorker = new Worker<IRunPromptJobData>(
   runPromptQueue.name,
   async (job: Job<IRunPromptJobData>) => {
-    const { prompt, lookupId, model = 'gpt' , brandNames } = job.data;
+    const { prompt, lookupId, model = 'gpt', brandNames } = job.data;
 
     logger.info({
       message: 'Running prompt through LLM',
       jobId: job.id,
       model,
       lookupId,
+    });
+
+    await publishAnalysisEvent(lookupId, AnalysisEventType.PROMPT_RUNNING, {
+      message: `Getting result for ${prompt}`,
     });
 
     try {
@@ -111,7 +118,17 @@ export const runPromptWorker = new Worker<IRunPromptJobData>(
 
       const llmResponse = response.choices[0].message.content!;
 
+      await publishAnalysisEvent(lookupId, AnalysisEventType.PROMPT_COMPLETED, {
+        prompt,
+        result: llmResponse,
+      });
+
       const analyticsResult = await analyzeResponse(llmResponse, prompt);
+
+      await publishAnalysisEvent(lookupId, AnalysisEventType.ANALYZING_BRANDS, {
+        message: 'Analyzing Resposne Completed',
+        result: analyticsResult,
+      });
 
       const promptRun = await PromptRun.create({
         response: llmResponse,

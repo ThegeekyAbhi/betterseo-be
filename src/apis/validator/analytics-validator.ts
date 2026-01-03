@@ -43,6 +43,16 @@ export const validateStartAnalysis = [
     .isLength({ min: 3, max: 100 })
     .withMessage('category must be between 3 and 100 characters'),
 
+  body('model')
+    .exists()
+    .withMessage('model is required')
+    .isString()
+    .trim()
+    .notEmpty()
+    .withMessage('model must be a non-empty string')
+    .isIn(['gpt', 'grok', 'llama'])
+    .withMessage('model must be gpt, grok, or llama'),
+
   handleValidationErrors,
 ];
 

@@ -8,13 +8,17 @@ import {
 import { gpt } from '../shared/config/llm';
 import { runPromptQueue } from '../shared/queues/run-prompt-queue';
 import { aggregateAnalyticsQueue } from '../shared/queues/aggregate-analytics-queue';
+import {
+  AnalysisEventType,
+  publishAnalysisEvent,
+} from '../shared/utils/redisPublisher';
 
 const flowProducer = new FlowProducer({ connection: redis });
 
 export const generatePromptsWorker = new Worker<IGeneratePromptsJobData>(
   generatePromptsQueue.name,
   async (job: Job<IGeneratePromptsJobData>) => {
-    const { category, brandNames, userId, lookupId } = job.data;
+    const { category, brandNames, userId, lookupId , model } = job.data;
 
     logger.info({
       message: 'Processing generate prompts job',
@@ -24,7 +28,19 @@ export const generatePromptsWorker = new Worker<IGeneratePromptsJobData>(
       brandCount: brandNames.length,
     });
 
+    await publishAnalysisEvent(lookupId, AnalysisEventType.STARTED, {
+      message: `Generating prompts for "${category}"`,
+      category,
+      brands: brandNames,
+    });
+
     const prompts: string[] = await generatePrompts(category);
+
+    await publishAnalysisEvent(lookupId, AnalysisEventType.PROMPTS_GENERATED, {
+      message: `Generated ${prompts.length} prompts`,
+      totalPrompts: prompts.length,
+      samplePrompts: prompts.slice(0, 5),
+    });
 
     const flow = await flowProducer.add({
       name: 'aggregate-results',
@@ -39,13 +55,14 @@ export const generatePromptsWorker = new Worker<IGeneratePromptsJobData>(
         data: {
           prompt,
           lookupId,
-          model: 'gpt',
+          model,
         },
       })),
     });
 
     logger.info({
-      message: 'Flow created - aggregation will auto-trigger when all prompts complete',
+      message:
+        'Flow created - aggregation will auto-trigger when all prompts complete',
       jobId: job.id,
       lookupId,
       totalPrompts: prompts.length,
@@ -72,7 +89,7 @@ generatePromptsWorker.on('failed', (job, err) => {
   });
 });
 
-generatePromptsWorker.on('completed', (job) => {
+generatePromptsWorker.on('completed', job => {
   logger.info({
     message: 'Generate prompts job completed',
     jobId: job.id,
