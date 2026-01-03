@@ -94,9 +94,9 @@ export const runPromptWorker = new Worker<IRunPromptJobData>(
           });
           break;
 
-        case 'groq':
+        case 'grok':
           response = await groq3Mini.chat.completions.create({
-            model: 'llama-3.3-70b-versatile',
+            model: process.env.GROQ_MODEL_NAME!,
             messages: [{ role: 'user', content: prompt }],
             temperature: 0.7,
             max_tokens: 1000,
