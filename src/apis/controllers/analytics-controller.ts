@@ -61,8 +61,9 @@ export const getUserAnalytics = asyncHandler(
 export const startAnalysis = asyncHandler(
   async (req: Request, res: Response) => {
     const userId = req.user?.id;
-    const { brandNames, category , model} = req.body;
-    if (!userId) {
+    const { brandNames, category, model } = req.body;
+
+    if (!userId || userId != process.env.ADMIN_USER_ID!) {
       return res.status(401).json({
         success: false,
         message: 'User not authenticated',
