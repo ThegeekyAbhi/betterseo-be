@@ -134,6 +134,7 @@ export const runPromptWorker = new Worker<IRunPromptJobData>(
         response: llmResponse,
         status: PromptRunStatus.COMPLETED,
         prompt,
+        model,
         brandResults: analyticsResult,
         lookup_id: lookupId,
       });

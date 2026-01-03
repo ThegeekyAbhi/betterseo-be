@@ -18,7 +18,7 @@ const flowProducer = new FlowProducer({ connection: redis });
 export const generatePromptsWorker = new Worker<IGeneratePromptsJobData>(
   generatePromptsQueue.name,
   async (job: Job<IGeneratePromptsJobData>) => {
-    const { category, brandNames, userId, lookupId , model } = job.data;
+    const { category, brandNames, userId, lookupId, model } = job.data;
 
     logger.info({
       message: 'Processing generate prompts job',
@@ -49,7 +49,7 @@ export const generatePromptsWorker = new Worker<IGeneratePromptsJobData>(
         lookupId,
         brandNames,
       },
-      children: prompts.map((prompt) => ({
+      children: prompts.map(prompt => ({
         name: runPromptQueue.name,
         queueName: runPromptQueue.name,
         data: {
